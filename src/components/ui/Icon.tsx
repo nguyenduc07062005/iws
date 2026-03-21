@@ -6,6 +6,6 @@ export default function Icon({
   className?: string;
 }) {
   return (
-    <span className={`material-symbols-outlined ${className}`}>{name}</span>
+    <span className={`material-symbols-outlined !font-normal ${className}`}>{name}</span>
   );
 }

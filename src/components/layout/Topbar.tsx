@@ -1,67 +1,77 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CitySearchItem } from "../../domain/weather/city.service";
 import type { WeatherBundleVM } from "../../domain/weather/weather.types";
 import { useCitySearch } from "../../hooks/useCitySearch";
-import Icon from "../ui/Icon";
-import type { CitySearchItem } from "../../domain/weather/city.service";
 import {
   clearRecentCities,
   pushRecentCity,
   readRecentCities,
 } from "../../utils/recentCities";
+import { toDisplayTemp, unitSuffix } from "../../utils/unit";
+import Icon from "../ui/Icon";
+import { useSettings, useSidebar, useTheme } from "./layout-context";
 
-type Unit = "c" | "f";
-
-export default function Topbar(props: {
+type TopbarProps = {
   data: WeatherBundleVM | null;
-  unit: Unit;
-  onUnitChange: (u: Unit) => void;
   onRefresh: () => void;
   onPickCity: (lat: number, lon: number) => void;
-}) {
-  const { data, unit, onUnitChange, onRefresh, onPickCity } = props;
+  onGeolocate: (lat: number, lon: number) => void;
+};
 
-  const {
-    query,
-    setQuery,
-    status,
-    items,
-    error: searchError,
-    clear,
-  } = useCitySearch();
-
+export default function Topbar({
+  data,
+  onRefresh,
+  onPickCity,
+  onGeolocate,
+}: TopbarProps) {
+  const [locating, setLocating] = useState(false);
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-
   const [recent, setRecent] = useState<CitySearchItem[]>(() =>
     readRecentCities(5),
   );
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const { theme, toggleTheme } = useTheme();
+  const { unit, setUnit } = useSettings();
+  const { toggle } = useSidebar();
+  const { query, setQuery, status, items, error: searchError, clear } =
+    useCitySearch();
 
-  // Close dropdown on outside click
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const el = wrapRef.current;
-      if (!el) return;
-      if (!el.contains(e.target as Node)) setOpen(false);
+    const onMouseDown = (event: MouseEvent) => {
+      const container = wrapRef.current;
+      if (!container) return;
+      if (!container.contains(event.target as Node)) {
+        setOpen(false);
+      }
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+
+    document.addEventListener("mousedown", onMouseDown);
+    return () => document.removeEventListener("mousedown", onMouseDown);
   }, []);
 
-  const cityLabel = useMemo(() => data?.current.cityLabel ?? "—", [data]);
-  const tempText = useMemo(() => {
-    if (!data) return "—";
-    const c = Math.round(data.current.tempC);
-    const f = Math.round((c * 9) / 5 + 32);
-    return unit === "c" ? `${c}°C` : `${f}°F`;
-  }, [data, unit]);
+  const handleGeolocate = () => {
+    if (!navigator.geolocation) return;
+
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        onGeolocate(position.coords.latitude, position.coords.longitude);
+        setLocating(false);
+      },
+      () => setLocating(false),
+      { timeout: 8_000 },
+    );
+  };
+
+  const cityLabel = data?.current.cityLabel ?? "-";
+  const tempText = data
+    ? `${toDisplayTemp(data.current.tempC, unit)}${unitSuffix(unit)}`
+    : "-";
 
   const onSelect = (city: CitySearchItem) => {
     onPickCity(city.lat, city.lon);
-
-    // persist recent
     const next = pushRecentCity(city, 5);
     setRecent(next);
-
     setOpen(false);
     clear();
   };
@@ -69,201 +79,240 @@ export default function Topbar(props: {
   const showDropdown = open && (query.trim().length >= 2 || recent.length > 0);
 
   return (
-    <header className="sticky top-0 z-50 bg-background-main/80 backdrop-blur-xl border-b border-white/50 px-4 md:px-8 py-4 md:py-5 flex items-center justify-between gap-6">
-      <div className="flex items-center gap-6 flex-1">
-        {/* search */}
-        <div ref={wrapRef} className="max-w-md w-full relative">
-          <label className="flex items-center w-full h-12 rounded-2xl bg-white shadow-sm border border-slate-100 focus-within:ring-2 focus-within:ring-blue-100 focus-within:border-blue-400 transition-all">
-            <div className="pl-4 pr-3 text-slate-400">
-              <Icon name="search" className="text-[22px]" />
-            </div>
+    <header className="sticky top-0 z-[1000] border-b border-white/65 bg-white/62 px-4 py-3 shadow-[0_14px_36px_-30px_rgba(15,23,42,0.28)] backdrop-blur-xl dark:border-slate-700/25 dark:bg-slate-950/40 sm:px-5 md:px-8 md:py-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-4">
+          <button
+            type="button"
+            onClick={toggle}
+            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-white/92 text-slate-500 shadow-[0_12px_28px_-20px_rgba(15,23,42,0.22)] transition-all hover:-translate-y-0.5 hover:text-blue-600 dark:border-slate-700/30 dark:bg-slate-800/85 dark:text-slate-200"
+            aria-label="Toggle sidebar"
+          >
+            <Icon name="menu" className="text-[22px]" />
+          </button>
 
-            <input
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setOpen(true);
-              }}
-              onFocus={() => setOpen(true)}
-              className="w-full bg-transparent border-none text-slate-700 placeholder-slate-400 text-sm focus:ring-0 p-0 font-medium"
-              placeholder="Search city..."
-              type="text"
-            />
+          <div
+            ref={wrapRef}
+            className="relative min-w-0 max-w-full flex-1 md:max-w-xl"
+          >
+            <label className="flex h-11 w-full items-center rounded-[1.4rem] border border-white/80 bg-white/92 shadow-[0_16px_30px_-24px_rgba(15,23,42,0.22)] transition-all focus-within:border-blue-300 focus-within:ring-4 focus-within:ring-sky-100/70 dark:border-slate-700/30 dark:bg-slate-800/88 dark:focus-within:ring-blue-950/35">
+              <div className="pl-3 pr-2 text-sky-500 md:pl-4">
+                <Icon name="search" className="text-[20px]" />
+              </div>
 
-            {query && (
-              <button
-                type="button"
-                onClick={() => {
-                  clear();
-                  setOpen(true); // keep dropdown open to show recent
+              <input
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setOpen(true);
                 }}
-                className="mr-3 h-8 w-8 rounded-xl hover:bg-slate-50 text-slate-400 hover:text-slate-600 flex items-center justify-center"
-                aria-label="Clear"
-              >
-                <Icon name="close" className="text-[18px]" />
-              </button>
-            )}
-          </label>
+                onFocus={() => setOpen(true)}
+                className="w-full truncate bg-transparent p-0 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:ring-0 dark:text-slate-100 dark:placeholder:text-slate-400"
+                placeholder="Search city..."
+                type="text"
+              />
 
-          {/* dropdown */}
-          {showDropdown && (
-            <div className="absolute mt-2 w-full rounded-2xl bg-white border border-slate-100 shadow-soft overflow-hidden z-30">
-              {/* Recent */}
-              {recent.length > 0 && query.trim().length < 2 && (
-                <>
-                  <div className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                    <span>Recent</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearRecentCities();
-                        setRecent([]);
-                      }}
-                      className="normal-case text-xs font-bold text-slate-400 hover:text-slate-600"
-                    >
-                      Clear
-                    </button>
-                  </div>
-
-                  <ul className="pb-2">
-                    {recent.map((it) => (
-                      <li key={`recent-${it.id}-${it.lat}-${it.lon}`}>
-                        <button
-                          type="button"
-                          onClick={() => onSelect(it)}
-                          className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center justify-between"
-                        >
-                          <div className="min-w-0 flex items-center gap-2">
-                            <Icon
-                              name="history"
-                              className="text-slate-300 text-[18px]"
-                            />
-                            <div className="min-w-0">
-                              <p className="text-slate-800 font-semibold truncate">
-                                {it.name}
-                              </p>
-                              <p className="text-slate-400 text-xs truncate">
-                                {it.region ? `${it.region}, ` : ""}
-                                {it.country ?? ""}
-                              </p>
-                            </div>
-                          </div>
-                          <Icon
-                            name="north_west"
-                            className="text-slate-300 text-[18px]"
-                          />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="border-t border-slate-100" />
-                </>
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clear();
+                    setOpen(true);
+                  }}
+                  className="mr-2 flex h-7 w-7 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                  aria-label="Clear search"
+                >
+                  <Icon name="close" className="text-[16px]" />
+                </button>
               )}
+            </label>
 
-              {/* Results */}
-              {query.trim().length >= 2 && (
-                <>
-                  <div className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                    <span>Results</span>
-                    <span className="normal-case font-semibold text-slate-500">
-                      {status === "loading" ? "Searching..." : ""}
-                    </span>
-                  </div>
-
-                  {searchError && (
-                    <div className="px-4 pb-4 text-sm text-red-600">
-                      {searchError}
+            {showDropdown && (
+              <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-[1.4rem] border border-white/80 bg-white/96 shadow-[0_24px_45px_-24px_rgba(15,23,42,0.28)] backdrop-blur-xl dark:border-slate-700/35 dark:bg-slate-800/96">
+                {recent.length > 0 && query.trim().length < 2 && (
+                  <>
+                    <div className="flex items-center justify-between px-4 py-3 text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">
+                      <span>Recent</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearRecentCities();
+                          setRecent([]);
+                        }}
+                        className="font-bold normal-case text-slate-500 transition hover:text-slate-700"
+                      >
+                        Clear
+                      </button>
                     </div>
-                  )}
 
-                  {!searchError &&
-                    status !== "loading" &&
-                    items.length === 0 && (
-                      <div className="px-4 pb-4 text-sm text-slate-500">
+                    <ul className="pb-2">
+                      {recent.map((item) => (
+                        <li key={`recent-${item.id}-${item.lat}-${item.lon}`}>
+                          <button
+                            type="button"
+                            onClick={() => onSelect(item)}
+                            className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-sky-50/80 dark:hover:bg-slate-800"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-100 text-sky-600 dark:bg-sky-950/60">
+                                <Icon name="history" className="text-[18px]" />
+                              </span>
+                              <span className="truncate text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                {item.name}
+                              </span>
+                            </div>
+                            <Icon
+                              name="north_west"
+                              className="text-[18px] text-slate-300"
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {query.trim().length >= 2 && (
+                  <div className="max-h-72 overflow-auto">
+                    {status === "loading" && (
+                      <div className="px-4 py-3 text-xs italic text-slate-400">
+                        Searching...
+                      </div>
+                    )}
+                    {searchError && (
+                      <div className="px-4 py-3 text-xs text-red-500">
+                        {searchError}
+                      </div>
+                    )}
+                    {!searchError && status !== "loading" && items.length === 0 && (
+                      <div className="px-4 py-3 text-xs text-slate-400">
                         No results
                       </div>
                     )}
-
-                  <ul className="max-h-72 overflow-auto">
-                    {items.map((it) => (
-                      <li key={it.id}>
-                        <button
-                          type="button"
-                          onClick={() => onSelect(it)}
-                          className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center justify-between"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-slate-800 font-semibold truncate">
-                              {it.name}
+                    <ul>
+                      {items.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            onClick={() => onSelect(item)}
+                            className="flex w-full flex-col px-4 py-3 text-left transition hover:bg-sky-50/80 dark:hover:bg-slate-800"
+                          >
+                            <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                              {item.name}
                             </p>
-                            <p className="text-slate-400 text-xs truncate">
-                              {it.region ? `${it.region}, ` : ""}
-                              {it.country ?? ""}
+                            <p className="text-[10px] text-slate-400">
+                              {item.region}, {item.country}
                             </p>
-                          </div>
-
-                          <div className="text-xs font-bold text-slate-400 ml-4 shrink-0">
-                            {it.lat.toFixed(2)}, {it.lon.toFixed(2)}
-                          </div>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="px-4 py-3 border-t border-slate-100 text-xs text-slate-400">
-                    Tip: type at least 2 characters
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* right controls */}
-      <div className="flex items-center gap-3">
-        <div className="hidden sm:flex h-12 items-center gap-2 rounded-2xl bg-white shadow-sm border border-slate-100 px-5">
-          <Icon name="location_on" className="text-red-500 text-[20px]" />
-          <span className="text-slate-700 text-sm font-bold">{cityLabel}</span>
-          <span className="w-1 h-1 rounded-full bg-slate-300 mx-1" />
-          <span className="text-slate-900 text-sm font-bold">{tempText}</span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center bg-white rounded-2xl shadow-sm border border-slate-100 p-1 h-12">
-          <button
-            type="button"
-            onClick={() => onUnitChange("c")}
-            className={
-              unit === "c"
-                ? "px-4 h-full rounded-xl bg-slate-100 text-slate-900 text-xs font-bold shadow-sm transition-all"
-                : "px-4 h-full rounded-xl text-slate-400 text-xs font-bold hover:text-slate-600 hover:bg-slate-50 transition-colors"
+        <div className="hidden items-center gap-3 lg:flex">
+          <div className="flex h-11 min-w-0 max-w-[18rem] items-center gap-2 rounded-[1.35rem] border border-white/80 bg-white/92 px-4 text-xs font-bold text-slate-800 shadow-[0_16px_32px_-26px_rgba(15,23,42,0.24)] dark:border-slate-700/30 dark:bg-slate-800/88">
+            <span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50">
+              <Icon name="location_on" className="text-[18px]" />
+            </span>
+            <span className="truncate text-slate-700 dark:text-slate-100">
+              {cityLabel}
+            </span>
+            <span className="mx-1 h-1 w-1 rounded-full bg-slate-300" />
+            <span className="text-sm font-black text-sky-700 dark:text-sky-200">
+              {tempText}
+            </span>
+          </div>
+
+          <div className="flex h-11 shrink-0 items-center rounded-[1.35rem] border border-white/80 bg-white/92 p-1 shadow-[0_16px_32px_-26px_rgba(15,23,42,0.24)] dark:border-slate-700/30 dark:bg-slate-800/88">
+            <button
+              type="button"
+              onClick={() => setUnit("c")}
+              className={`h-full rounded-xl px-4 text-xs font-bold transition-all ${
+                unit === "c"
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg shadow-sky-500/25"
+                  : "text-slate-400 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-200 dark:hover:bg-slate-700/70"
+              }`}
+            >
+              {unitSuffix("c")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setUnit("f")}
+              className={`h-full rounded-xl px-4 text-xs font-bold transition-all ${
+                unit === "f"
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg shadow-sky-500/25"
+                  : "text-slate-400 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-200 dark:hover:bg-slate-700/70"
+              }`}
+            >
+              {unitSuffix("f")}
+            </button>
+          </div>
+
+          <ActionButton
+            onClick={toggleTheme}
+            label={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
             }
           >
-            °C
-          </button>
-          <button
-            type="button"
-            onClick={() => onUnitChange("f")}
-            className={
-              unit === "f"
-                ? "px-4 h-full rounded-xl bg-slate-100 text-slate-900 text-xs font-bold shadow-sm transition-all"
-                : "px-4 h-full rounded-xl text-slate-400 text-xs font-bold hover:text-slate-600 hover:bg-slate-50 transition-colors"
-            }
-          >
-            °F
-          </button>
-        </div>
+            <Icon
+              name={theme === "dark" ? "light_mode" : "dark_mode"}
+              className="text-[20px]"
+            />
+          </ActionButton>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="h-12 w-12 flex items-center justify-center rounded-2xl bg-white shadow-sm border border-slate-100 text-slate-400 hover:text-blue-600 hover:shadow-md hover:border-blue-100 transition-all"
-          aria-label="Refresh"
-        >
-          <Icon name="refresh" className="text-[22px]" />
-        </button>
+          <ActionButton
+            onClick={handleGeolocate}
+            disabled={locating}
+            label="Use current location"
+            active={locating}
+          >
+            <Icon
+              name={locating ? "sync" : "my_location"}
+              className={`text-[20px] ${locating ? "animate-spin" : ""}`}
+            />
+          </ActionButton>
+
+          <ActionButton onClick={onRefresh} label="Refresh weather">
+            <Icon name="refresh" className="text-[20px]" />
+          </ActionButton>
+        </div>
       </div>
     </header>
+  );
+}
+
+function ActionButton({
+  children,
+  onClick,
+  label,
+  disabled,
+  active = false,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  label: string;
+  disabled?: boolean;
+  active?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={`flex h-11 w-11 items-center justify-center rounded-[1.35rem] border shadow-[0_16px_32px_-26px_rgba(15,23,42,0.22)] transition-all dark:border-slate-700/30 dark:bg-slate-800/88 ${
+        active
+          ? "cursor-wait border-sky-200 bg-sky-50 text-sky-500"
+          : "border-white/80 bg-white/92 text-slate-400 hover:-translate-y-0.5 hover:text-blue-600 dark:text-slate-200"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

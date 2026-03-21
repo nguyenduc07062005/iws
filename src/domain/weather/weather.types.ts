@@ -9,38 +9,44 @@ export type GeoItem = {
 };
 
 export type CurrentWeatherVM = {
-  cityLabel: string; // "Ho Chi Minh City, VN"
+  cityLabel: string;
   tempC: number;
   feelsLikeC: number;
   humidity: number;
   windKmh: number;
   windDeg: number;
   description: string;
-  iconName: string; // material icon name: "sunny", "rainy"...
-  sunriseUnix?: number; // seconds
-  sunsetUnix?: number; // seconds
-  timezoneOffsetSec?: number; // seconds
+  iconName: string;
+  pressureHpa?: number;
+  visibilityKm?: number;
+  cloudCoverPct?: number;
+  sunriseUnix?: number;
+  sunsetUnix?: number;
+  timezoneOffsetSec?: number;
+  updatedAtUnix?: number;
   uvIndex?: number;
-  aqiUsEpa?: number; // 1..6
+  aqiUsEpa?: number;
   pm25?: number;
   pm10?: number;
 };
 
 export type HourlyForecastVM = {
-  timeLabel: string; // "1 PM"
+  timeLabel: string;
   tempC: number;
   iconName: string;
+  precipChancePct?: number;
 };
 
 export type DailyForecastVM = {
-  dayLabel: string; // "Tue"
+  dayLabel: string;
   minC: number;
   maxC: number;
   iconName: string;
+  precipChancePct?: number;
 };
 
 export type WeatherBundleVM = {
   current: CurrentWeatherVM;
-  hourly: HourlyForecastVM[]; // 24h+
-  daily: DailyForecastVM[]; // 3+ days (OWM free thường ra 5-day)
+  hourly: HourlyForecastVM[];
+  daily: DailyForecastVM[];
 };

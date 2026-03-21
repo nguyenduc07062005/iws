@@ -1,91 +1,101 @@
 import type {
-  WeatherBundleVM,
   CurrentWeatherVM,
-  HourlyForecastVM,
   DailyForecastVM,
+  HourlyForecastVM,
+  WeatherBundleVM,
 } from "./weather.types";
+import type { OwmCurrent, OwmOneCall } from "./weather.service";
 
 function toMaterialIcon(main: string): string {
-  const m = main.toLowerCase();
-  if (m.includes("thunder")) return "thunderstorm";
-  if (m.includes("rain") || m.includes("drizzle")) return "rainy";
-  if (m.includes("snow")) return "weather_snowy";
-  if (m.includes("cloud")) return "cloud";
-  if (m.includes("mist") || m.includes("fog") || m.includes("haze"))
+  const normalized = main.toLowerCase();
+  if (normalized.includes("thunder")) return "thunderstorm";
+  if (normalized.includes("rain") || normalized.includes("drizzle")) {
+    return "rainy";
+  }
+  if (normalized.includes("snow")) return "weather_snowy";
+  if (normalized.includes("cloud")) return "cloud";
+  if (
+    normalized.includes("mist") ||
+    normalized.includes("fog") ||
+    normalized.includes("haze")
+  ) {
     return "foggy";
+  }
   return "sunny";
 }
 
-function formatHour(ts: number): string {
-  const d = new Date(ts * 1000);
-  const h = d.getHours();
-  const ap = h >= 12 ? "PM" : "AM";
-  const hh = ((h + 11) % 12) + 1;
-  return `${hh} ${ap}`;
+function toWeatherDate(unix: number, timezoneOffsetSec: number) {
+  return new Date((unix + timezoneOffsetSec) * 1000);
 }
 
-function formatDay(ts: number): string {
-  return new Date(ts * 1000).toLocaleDateString("en-US", { weekday: "short" });
+function formatHour(unix: number, timezoneOffsetSec: number): string {
+  const date = toWeatherDate(unix, timezoneOffsetSec);
+  const hour = date.getUTCHours();
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const normalizedHour = ((hour + 11) % 12) + 1;
+  return `${normalizedHour} ${suffix}`;
 }
 
-export function buildBundleVM(current: any, forecast: any): WeatherBundleVM {
-  const cityLabel = `${current.name}, ${current.sys?.country ?? ""}`.trim();
+function formatDay(unix: number, timezoneOffsetSec: number): string {
+  return toWeatherDate(unix, timezoneOffsetSec).toLocaleDateString("en-US", {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+}
+
+function toChancePercent(chance?: number) {
+  if (typeof chance !== "number") return undefined;
+  return Math.round(chance * 100);
+}
+
+function round1(value: number) {
+  return Math.round(value * 10) / 10;
+}
+
+export function buildBundleVM(
+  location: OwmCurrent,
+  oneCall: OwmOneCall,
+): WeatherBundleVM {
+  const cityLabel = `${location.name}, ${location.sys.country}`.trim();
+  const timezoneOffsetSec =
+    oneCall.timezone_offset ?? location.timezone ?? 0;
 
   const currentVM: CurrentWeatherVM = {
     cityLabel,
-    tempC: Math.round(current.main.temp),
-    feelsLikeC: Math.round(current.main.feels_like),
-    humidity: current.main.humidity,
-    windKmh: Math.round(current.wind.speed * 3.6),
-    windDeg: current.wind.deg,
-    description: current.weather?.[0]?.description ?? "—",
-    iconName: toMaterialIcon(current.weather?.[0]?.main ?? ""),
-    sunriseUnix: current.sys?.sunrise,
-    sunsetUnix: current.sys?.sunset,
-    timezoneOffsetSec: current.timezone,
+    tempC: Math.round(oneCall.current.temp),
+    feelsLikeC: Math.round(oneCall.current.feels_like),
+    humidity: oneCall.current.humidity,
+    windKmh: Math.round(oneCall.current.wind_speed * 3.6),
+    windDeg: oneCall.current.wind_deg,
+    description: oneCall.current.weather[0]?.description ?? "-",
+    iconName: toMaterialIcon(oneCall.current.weather[0]?.main ?? ""),
+    pressureHpa: oneCall.current.pressure,
+    visibilityKm:
+      typeof oneCall.current.visibility === "number"
+        ? round1(oneCall.current.visibility / 1000)
+        : undefined,
+    cloudCoverPct: oneCall.current.clouds,
+    sunriseUnix: oneCall.current.sunrise,
+    sunsetUnix: oneCall.current.sunset,
+    timezoneOffsetSec,
+    updatedAtUnix: oneCall.current.dt,
+    uvIndex: oneCall.current.uvi,
   };
 
-  // Hourly: lấy 8 slot đầu (3h/slot => 24h)
-  const hourly: HourlyForecastVM[] = forecast.list
-    .slice(0, 8)
-    .map((x: any) => ({
-      timeLabel: formatHour(x.dt),
-      tempC: Math.round(x.main.temp),
-      iconName: toMaterialIcon(x.weather?.[0]?.main ?? ""),
-    }));
+  const hourly: HourlyForecastVM[] = oneCall.hourly.slice(0, 8).map((item) => ({
+    timeLabel: formatHour(item.dt, timezoneOffsetSec),
+    tempC: Math.round(item.temp),
+    iconName: toMaterialIcon(item.weather[0]?.main ?? ""),
+    precipChancePct: toChancePercent(item.pop),
+  }));
 
-  // Daily: gom theo ngày (lấy min/max)
-  const byDay = new Map<
-    string,
-    { min: number; max: number; icon: string; ts: number }
-  >();
-
-  for (const x of forecast.list) {
-    const dayKey = new Date(x.dt * 1000).toDateString();
-    const cur = byDay.get(dayKey);
-    const min = x.main.temp_min;
-    const max = x.main.temp_max;
-    const icon = toMaterialIcon(x.weather?.[0]?.main ?? "");
-
-    if (!cur) byDay.set(dayKey, { min, max, icon, ts: x.dt });
-    else
-      byDay.set(dayKey, {
-        min: Math.min(cur.min, min),
-        max: Math.max(cur.max, max),
-        icon: cur.icon,
-        ts: cur.ts,
-      });
-  }
-
-  const daily: DailyForecastVM[] = Array.from(byDay.values())
-    .sort((a, b) => a.ts - b.ts)
-    .slice(0, 5) // OWM free forecast thường là 5-day
-    .map((d) => ({
-      dayLabel: formatDay(d.ts),
-      minC: Math.round(d.min),
-      maxC: Math.round(d.max),
-      iconName: d.icon,
-    }));
+  const daily: DailyForecastVM[] = oneCall.daily.slice(0, 8).map((item) => ({
+    dayLabel: formatDay(item.dt, timezoneOffsetSec),
+    minC: Math.round(item.temp.min),
+    maxC: Math.round(item.temp.max),
+    iconName: toMaterialIcon(item.weather[0]?.main ?? ""),
+    precipChancePct: toChancePercent(item.pop),
+  }));
 
   return { current: currentVM, hourly, daily };
 }

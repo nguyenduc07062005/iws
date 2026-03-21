@@ -1,4 +1,5 @@
 import { fetchJson } from "../../utils/fetchJson";
+type RequestOptions = { signal?: AbortSignal };
 
 export type CitySearchItem = {
   id: number;
@@ -9,7 +10,19 @@ export type CitySearchItem = {
   lon: number;
 };
 
-export async function searchCities(q: string): Promise<CitySearchItem[]> {
+type WeatherApiCitySearchItem = {
+  id: number | string;
+  name: string;
+  region?: string;
+  country?: string;
+  lat: number | string;
+  lon: number | string;
+};
+
+export async function searchCities(
+  q: string,
+  options?: RequestOptions,
+): Promise<CitySearchItem[]> {
   const key = import.meta.env.VITE_WEATHERAPI_KEY as string | undefined;
   if (!key) throw new Error("Missing VITE_WEATHERAPI_KEY in .env");
 
@@ -21,7 +34,11 @@ export async function searchCities(q: string): Promise<CitySearchItem[]> {
     `?key=${encodeURIComponent(key)}` +
     `&q=${encodeURIComponent(query)}`;
 
-  const data = await fetchJson<any[]>(url);
+  const data = await fetchJson<WeatherApiCitySearchItem[]>(url, {
+    signal: options?.signal,
+    timeoutMs: 8_000,
+    retries: 1,
+  });
 
   return (data ?? []).map((x) => ({
     id: Number(x.id),

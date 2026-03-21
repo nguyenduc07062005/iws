@@ -1,161 +1,137 @@
-import type { CurrentWeatherVM } from "../../domain/weather/weather.types";
-import { pickHeroTheme } from "./heroTheme";
+import type {
+  CurrentWeatherVM,
+  DailyForecastVM,
+} from "../../domain/weather/weather.types";
+import { toDisplayTemp, unitSuffix, type Unit } from "../../utils/unit";
 import Icon from "../ui/Icon";
+import { pickHeroTheme } from "../../utils/heroTheme";
 
-type Unit = "c" | "f";
-
-export default function CurrentWeatherHero({
-  current,
-  unit,
-}: {
+/**
+ * Props cho component CurrentWeatherHero.
+ */
+type Props = {
+  /** Dữ liệu thời tiết hiện tại */
   current: CurrentWeatherVM;
+  /** Dữ liệu dự báo ngày hôm nay (để lấy Nhiệt độ Cao/Thấp) */
+  daily: DailyForecastVM;
+  /** Đơn vị nhiệt độ (C hoặc F) */
   unit: Unit;
-}) {
+};
+
+/**
+ * Component hiển thị thông tin thời tiết chủ đạo (Hero section).
+ * Thiết kế tối giản, căn giữa, sử dụng Glassmorphism và nền động theo chủ đề.
+ */
+export default function CurrentWeatherHero({ current, daily, unit }: Props) {
   const theme = pickHeroTheme(current);
-  
-  const temp = formatTemp(current.tempC, unit);
-  const feels = formatTemp(current.feelsLikeC, unit);
+  const headlineLabel = theme.label === "Night" ? "Tonight" : theme.label;
+  const temp = toDisplayTemp(current.tempC, unit);
+  const feels = toDisplayTemp(current.feelsLikeC, unit);
+  const high = toDisplayTemp(daily.maxC, unit);
+  const low = toDisplayTemp(daily.minC, unit);
 
   return (
-    <div className="relative w-full rounded-3xl overflow-hidden shadow-soft group min-h-[400px]">
-      {/* Dynamic Background Layer */}
-      <div className="absolute inset-0 z-0">
-        {/* Base theme gradient */}
-        <div className={`absolute inset-0 z-10 bg-gradient-to-br ${theme.gradientClass} backdrop-blur-[1px] mix-blend-multiply`} style={{ opacity: theme.overlayOpacity + 0.2 }} />
-        
-        {theme.bgKind === "video" ? (
-          <video
-            key={theme.bgSrc}
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="w-full h-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0"
-          >
-            <source src={theme.bgSrc} type="video/mp4" />
-          </video>
-        ) : (
-          <img
-            src={theme.bgSrc}
-            alt="weather-background"
-            className="w-full h-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0"
-          />
-        )}
-        
-        {/* New Dark Overlay for Readability */}
-        <div className="absolute inset-0 z-20 bg-gradient-to-r from-slate-950/55 via-slate-900/35 to-slate-900/15" />
-      </div>
+    <section className="group relative w-full overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex flex-col items-center justify-center p-6 sm:p-8 lg:p-10 transition-all duration-700 hover:shadow-[0_30px_60px_rgba(0,0,0,0.6)]">
+      <Background theme={theme} />
 
-      {/* Main Content */}
-      <div className="relative z-30 p-6 md:p-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8 md:gap-12">
-        <div className="flex flex-col gap-4 md:gap-2 w-full lg:w-auto">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold uppercase tracking-wider backdrop-blur-md border border-white/20 shadow-sm drop-shadow-sm">
-              Current Weather • {theme.label}
+      <div className="relative z-10 flex flex-col items-center text-center w-full max-w-4xl">
+        {/* LOCATION & TIME */}
+        <div className="flex flex-wrap items-center justify-center gap-3 w-full text-white/95">
+          <span className="text-xl sm:text-2xl lg:text-[2.2rem] font-black tracking-wide drop-shadow-md">
+            {current.cityLabel}
+          </span>
+          <span className="h-1 lg:h-1.5 w-1 lg:w-1.5 rounded-full bg-white/60" />
+          <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.25em] drop-shadow-sm mt-1 sm:mt-1.5">
+            {headlineLabel}
+          </span>
+        </div>
+
+        {/* MAIN WEATHER BLOCK (TEMP + ICON) */}
+        <div className="mt-4 sm:mt-6 lg:mt-8 flex items-center justify-center gap-4 sm:gap-6 lg:gap-10">
+          {/* NHIỆT ĐỘ */}
+          <div className="flex items-start text-white drop-shadow-3xl">
+            <span className="text-[6.5rem] sm:text-[8rem] lg:text-[10rem] font-light leading-none tracking-tighter">
+              {temp}
+            </span>
+            <span className="ml-1 sm:ml-2 mt-3 lg:mt-6 text-3xl sm:text-4xl lg:text-[3.5rem] font-light text-white/90">
+              {unitSuffix(unit)}
             </span>
           </div>
 
-          <div className="flex flex-row items-center gap-6 md:gap-8">
-            <h2 className="text-7xl sm:text-8xl md:text-9xl font-thin text-white tracking-tighter leading-none drop-shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
-              {temp}°
-            </h2>
-
-            {/* Dynamic Asset Icon */}
-            <div className="p-3 md:p-4 bg-white/10 rounded-3xl backdrop-blur-sm border border-white/20 shadow-lg shrink-0">
-              <img 
-                src={theme.iconSrc} 
-                alt={theme.label} 
-                className="w-16 h-16 md:w-20 md:h-20 object-contain drop-shadow-md"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1 mt-2 text-white">
-            <h3 className="text-2xl md:text-3xl font-bold tracking-tight drop-shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
-              {capitalize(current.description)}
-            </h3>
-            <p className="text-white/90 text-base md:text-lg font-medium drop-shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
-              Feels like {feels}°
-            </p>
+          {/* ICON */}
+          <div className="flex shrink-0 z-20 sm:-ml-2">
+            <img
+              src={theme.iconSrc}
+              alt={theme.label}
+              className="h-32 w-32 sm:h-40 sm:w-40 lg:h-[13rem] lg:w-[13rem] object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)] animate-[float_6s_ease-in-out_infinite]"
+            />
           </div>
         </div>
 
-        {/* Right side stats */}
-        <div className="w-full lg:w-auto min-w-[240px] grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-col gap-3">
-          {/* wind */}
-          <div className="glass-card flex items-center gap-3 p-3 md:p-4 rounded-2xl transition-transform hover:scale-105 bg-white/15 backdrop-blur-md border border-white/20 shadow-sm">
-            <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm text-blue-600 shrink-0">
-              <Icon name="air" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-white/80 text-xs uppercase tracking-wider font-bold truncate">
-                Wind
-              </p>
-              <p className="text-white font-bold text-lg whitespace-nowrap">
-                {Math.round(current.windKmh)} <span className="text-sm">km/h</span>{" "}
-                <span className="text-sm font-normal text-white/70">
-                  {windDir(current.windDeg)}
-                </span>
-              </p>
-            </div>
-          </div>
+        {/* CONDITION DESCRIPTION */}
+        <h3 className="mt-3 sm:mt-5 lg:mt-6 text-2xl sm:text-3xl lg:text-[2.6rem] font-black tracking-tight text-white capitalize drop-shadow-md leading-tight">
+          {current.description}
+        </h3>
 
-          {/* humidity */}
-          <div className="glass-card flex items-center gap-3 p-3 md:p-4 rounded-2xl transition-transform hover:scale-105 bg-white/15 backdrop-blur-md border border-white/20 shadow-sm">
-            <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm text-blue-500 shrink-0">
-              <Icon name="water_drop" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-white/80 text-xs uppercase tracking-wider font-bold truncate">
-                Humidity
-              </p>
-              <p className="text-white font-bold text-lg">
-                {Math.round(current.humidity)}%
-              </p>
-            </div>
+        {/* FEELS LIKE & HIGHS/LOWS PILL */}
+        <div className="mt-5 sm:mt-6 lg:mt-7 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs sm:text-sm lg:text-base text-white/95 bg-white/10 backdrop-blur-xl px-5 sm:px-7 py-2.5 sm:py-3.5 rounded-full border border-white/20 shadow-[inset_0_2px_15px_rgba(255,255,255,0.1),0_10px_30px_rgba(0,0,0,0.2)] w-fit mx-auto transition-all duration-300 hover:bg-white/15">
+          <span>
+            Feels like{" "}
+            <strong className="font-black text-white">{feels}°</strong>
+          </span>
+          <span className="w-px h-4 sm:h-5 bg-white/30" />
+          <div className="flex items-center gap-1 sm:gap-1.5 opacity-95">
+            <Icon name="arrow_upward" className="text-[16px] sm:text-[18px]" />
+            High{" "}
+            <span className="font-black tracking-wide text-white">{high}°</span>
           </div>
-
-          {/* UV quick chip */}
-          {typeof current.uvIndex === "number" && (
-            <div className="glass-card flex items-center gap-3 p-3 md:p-4 rounded-2xl transition-transform hover:scale-105 bg-white/15 backdrop-blur-md border border-white/20 shadow-sm">
-              <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm text-orange-500 shrink-0">
-                <Icon name="wb_sunny" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-white/80 text-xs uppercase tracking-wider font-bold truncate">
-                  UV Index
-                </p>
-                <p className="text-white font-bold text-lg">
-                  {round1(current.uvIndex)}
-                </p>
-              </div>
-            </div>
-          )}
+          <div className="flex items-center gap-1 sm:gap-1.5 opacity-95">
+            <Icon
+              name="arrow_downward"
+              className="text-[16px] sm:text-[18px]"
+            />
+            Low{" "}
+            <span className="font-black tracking-wide text-white">{low}°</span>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
-/* ---------------- helpers ---------------- */
+/* Background Component */
+function Background({ theme }: { theme: ReturnType<typeof pickHeroTheme> }) {
+  return (
+    <div className="absolute inset-0 z-0">
+      {theme.bgKind === "video" ? (
+        <video
+          key={theme.bgSrc}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="h-full w-full object-cover transition-transform duration-[3000ms] group-hover:scale-[1.04]"
+        >
+          <source src={theme.bgSrc} type="video/mp4" />
+        </video>
+      ) : (
+        <img
+          src={theme.bgSrc}
+          alt="weather background"
+          className="h-full w-full object-cover transition-transform duration-[3000ms] group-hover:scale-[1.04]"
+        />
+      )}
 
-function formatTemp(tempC: number, unit: Unit) {
-  if (unit === "f") return Math.round(tempC * (9 / 5) + 32);
-  return Math.round(tempC);
-}
+      <div
+        className={`absolute inset-0 bg-gradient-to-br ${theme.gradientClass}`}
+        style={{ opacity: theme.overlayOpacity + 0.15 }}
+      />
 
-function round1(n: number) {
-  return Math.round(n * 10) / 10;
-}
+      {/* Lớp phủ shadow điện ảnh góc trái dưới */}
+      <div className="absolute inset-0 bg-gradient-to-tr from-black/80 via-black/10 to-transparent" />
 
-function capitalize(s: string) {
-  if (!s) return s;
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-function windDir(deg?: number) {
-  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  const d = deg ?? 0;
-  const i = Math.round(d / 45) % 8;
-  return dirs[i];
+      {/* Điểm sáng nhẹ ở vùng Icon */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.1)_0%,transparent_50%)]" />
+    </div>
+  );
 }

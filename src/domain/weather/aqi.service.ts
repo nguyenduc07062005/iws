@@ -1,4 +1,5 @@
 import { fetchJson } from "../../utils/fetchJson";
+type RequestOptions = { signal?: AbortSignal };
 
 type WeatherApiAqiResp = {
   current?: {
@@ -10,7 +11,11 @@ type WeatherApiAqiResp = {
   };
 };
 
-export async function fetchAqi(lat: number, lon: number) {
+export async function fetchAqi(
+  lat: number,
+  lon: number,
+  options?: RequestOptions,
+) {
   const key = import.meta.env.VITE_WEATHERAPI_KEY as string | undefined;
   if (!key) throw new Error("Missing VITE_WEATHERAPI_KEY in .env");
 
@@ -20,7 +25,11 @@ export async function fetchAqi(lat: number, lon: number) {
     `&q=${lat},${lon}` +
     `&aqi=yes`;
 
-  const data = await fetchJson<WeatherApiAqiResp>(url);
+  const data = await fetchJson<WeatherApiAqiResp>(url, {
+    signal: options?.signal,
+    timeoutMs: 10_000,
+    retries: 1,
+  });
   const aq = data.current?.air_quality;
 
   return {

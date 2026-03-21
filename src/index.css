@@ -1,1 +1,251 @@
 @import "tailwindcss";
+
+:root {
+  --color-bg-main: #f3f7fc;
+  --color-surface: rgba(255, 255, 255, 0.82);
+  --color-surface-strong: rgba(255, 255, 255, 0.94);
+  --color-text-primary: #0f172a;
+  --color-text-muted: #475569;
+  --color-text-soft: #64748b;
+  --color-border: rgba(226, 232, 240, 0.9);
+  --color-accent: #2563eb;
+}
+
+.dark {
+  --color-bg-main: #0b1220;
+  --color-surface: rgba(15, 23, 42, 0.82);
+  --color-surface-strong: rgba(30, 41, 59, 0.94);
+  --color-text-primary: #f8fafc;
+  --color-text-muted: #dbeafe;
+  --color-text-soft: #cbd5e1;
+  --color-border: rgba(148, 163, 184, 0.26);
+  --color-accent: #60a5fa;
+}
+
+@theme {
+  --color-background-main: var(--color-bg-main);
+  --color-surface-white: var(--color-surface);
+  --font-family-display: "Sora", "Inter", "Segoe UI", sans-serif;
+  --shadow-soft: 0 24px 55px -34px rgba(15, 23, 42, 0.22);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(circle at top left, rgba(59, 130, 246, 0.14), transparent 30%),
+    radial-gradient(circle at top right, rgba(249, 115, 22, 0.1), transparent 24%),
+    linear-gradient(180deg, #f8fbff 0%, #f3f7fc 48%, #edf3fb 100%);
+  color: var(--color-text-primary);
+}
+
+.dark body {
+  background:
+    radial-gradient(circle at top left, rgba(56, 189, 248, 0.12), transparent 28%),
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.1), transparent 25%),
+    linear-gradient(180deg, #0b1220 0%, #111827 52%, #1e293b 100%);
+}
+
+::selection {
+  background: rgba(37, 99, 235, 0.18);
+  color: inherit;
+}
+
+.surface-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(16px);
+  color: var(--color-text-primary);
+}
+
+.surface-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 22%),
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.06), transparent 28%);
+  pointer-events: none;
+}
+
+.surface-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+
+.dark .surface-card {
+  background: var(--color-surface-strong);
+  box-shadow: 0 24px 60px -36px rgba(2, 6, 23, 0.75);
+}
+
+.dark .surface-card::before {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 24%),
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.1), transparent 30%);
+}
+
+.dark .surface-card [class*="text-slate-900"],
+.dark .surface-card [class*="text-slate-800"],
+.dark .surface-card [class*="text-slate-700"] {
+  color: var(--color-text-primary) !important;
+}
+
+.dark .surface-card [class*="text-slate-600"],
+.dark .surface-card [class*="text-slate-500"] {
+  color: var(--color-text-muted) !important;
+}
+
+.dark .surface-card [class*="text-slate-400"] {
+  color: var(--color-text-soft) !important;
+}
+
+.dark .surface-card [class*="dark:text-slate-50"],
+.dark .surface-card [class*="dark:text-slate-100"],
+.dark .surface-card [class*="dark:text-slate-200"],
+.dark .surface-card [class*="dark:text-slate-300"],
+.dark .surface-card [class*="dark:text-slate-400"],
+.dark .surface-card [class*="dark:text-slate-500"] {
+  color: var(--color-text-primary) !important;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.leaflet-container {
+  z-index: 0;
+}
+
+.weather-popup .leaflet-popup-content-wrapper {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.3);
+  backdrop-filter: blur(18px);
+  padding: 0;
+}
+
+.dark .weather-popup .leaflet-popup-content-wrapper {
+  border-color: rgba(100, 116, 139, 0.3);
+  background: rgba(30, 41, 59, 0.97);
+  box-shadow: 0 18px 40px -18px rgba(2, 6, 23, 0.68);
+}
+
+.weather-popup .leaflet-popup-content {
+  margin: 0;
+  width: min(240px, calc(100vw - 6rem)) !important;
+}
+
+@media (min-width: 640px) {
+  .weather-popup .leaflet-popup-content {
+    width: 280px !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .weather-popup .leaflet-popup-content {
+    width: 360px !important;
+  }
+}
+
+.weather-popup .leaflet-popup-tip-container {
+  display: none;
+}
+
+.weather-popup .leaflet-popup-close-button {
+  color: white !important;
+  padding: 8px !important;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-fade-up-delay-1 {
+  animation: fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-fade-up-delay-2 {
+  animation: fade-up 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-fade-up-delay-3 {
+  animation: fade-up 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.9) 0%,
+    rgba(241, 245, 249, 1) 50%,
+    rgba(226, 232, 240, 0.9) 100%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.dark .skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(71, 85, 105, 0.7) 0%,
+    rgba(100, 116, 139, 0.9) 50%,
+    rgba(71, 85, 105, 0.7) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+}
